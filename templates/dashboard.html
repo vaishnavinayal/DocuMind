@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — DocuMind AI{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h2 class="page-heading">Dashboard</h2>
+    <p class="page-subtitle">AI-Powered Document Processing, Information Extraction, Summarisation &amp; TTS</p>
+</div>
+
+<!-- Welcome card -->
+<div class="card welcome-card">
+    <div class="welcome-inner">
+        <div>
+            <h3>Welcome to DocuMind AI</h3>
+            <p class="text-muted">Upload documents to extract text, classify, summarise and listen to summaries.</p>
+        </div>
+        <a href="/upload" class="btn btn-primary">Upload Document</a>
+    </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-grid">
+    <div class="stat-card card"><div class="stat-value">{{ stats.total }}</div><div class="stat-label">Total Documents</div></div>
+    {% set cats = ['Invoice','Receipt','Report','Letter','General Document'] %}
+    {% for cat in cats %}
+    <div class="stat-card card"><div class="stat-value">{{ stats.categories.get(cat, 0) }}</div><div class="stat-label">{{ cat }}s</div></div>
+    {% endfor %}
+</div>
+
+<div class="grid-2">
+    <!-- Recent docs -->
+    <div class="card">
+        <div class="card-head"><h3>Recent Documents</h3><a href="/history" class="btn btn-sm">View All</a></div>
+        {% if recent_docs %}
+        <table class="data-table">
+            <thead><tr><th>File</th><th>Category</th><th>Confidence</th><th>Date</th><th></th></tr></thead>
+            <tbody>
+            {% for d in recent_docs %}
+            <tr>
+                <td class="ellipsis">{{ d.filename }}</td>
+                <td><span class="badge cat-{{ d.category|lower|replace(' ','-') }}">{{ d.category }}</span></td>
+                <td>{{ "%.0f"|format((d.confidence or 0)*100) }}%</td>
+                <td class="text-muted">{{ d.upload_date[:16] if d.upload_date else '' }}</td>
+                <td><a href="/results/{{ d.id }}" class="btn btn-xs btn-primary">View</a></td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state"><p>No documents yet. <a href="/upload">Upload one</a> to get started.</p></div>
+        {% endif %}
+    </div>
+    <!-- Mini chart -->
+    <div class="card">
+        <div class="card-head"><h3>Category Distribution</h3></div>
+        {% if stats.total > 0 %}
+        <div class="chart-box"><canvas id="dashChart"></canvas></div>
+        {% else %}
+        <div class="empty-state"><p>Process some documents to see charts.</p></div>
+        {% endif %}
+    </div>
+</div>
+
+{% if stats.total > 0 %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+    if(typeof initCategoryChart==='function'){initCategoryChart('dashChart',{{ stats.categories | tojson }});}
+});
+</script>
+{% endblock %}
+{% endif %}
+{% endblock %}

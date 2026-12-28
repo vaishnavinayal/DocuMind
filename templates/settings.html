@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% block title %}Settings — DocuMind AI{% endblock %}
+{% block content %}
+<div class="page-header"><h2 class="page-heading">Settings &amp; About</h2></div>
+
+<div class="grid-2">
+    <div class="card">
+        <div class="card-head"><h3>Application Info</h3></div>
+        <table class="data-table">
+            <tr><td class="meta-label">Name</td><td>DocuMind AI</td></tr>
+            <tr><td class="meta-label">Version</td><td>1.0.0</td></tr>
+            <tr><td class="meta-label">Description</td><td>AI-Powered Intelligent Document Processing, Information Extraction, Summarisation &amp; TTS</td></tr>
+            <tr><td class="meta-label">Framework</td><td>Flask (Python)</td></tr>
+            <tr><td class="meta-label">Database</td><td>SQLite</td></tr>
+        </table>
+    </div>
+    <div class="card">
+        <div class="card-head"><h3>System Status</h3></div>
+        <table class="data-table">
+            <tr><td>OCR Engine</td><td><span class="badge badge-high">EasyOCR</span></td></tr>
+            <tr><td>Text Extraction</td><td><span class="badge badge-high">PyMuPDF</span></td></tr>
+            <tr><td>Classification</td><td><span class="badge badge-high">TF-IDF + SVM</span></td></tr>
+            <tr><td>Summarisation</td><td><span class="badge badge-medium">distilbart-cnn / extractive</span></td></tr>
+            <tr><td>TTS Engine</td><td><span class="badge badge-medium">pyttsx3 / gTTS</span></td></tr>
+            <tr><td>Database</td><td><span class="badge badge-high">Connected</span></td></tr>
+        </table>
+    </div>
+</div>
+
+<div class="card" style="margin-top:1.5rem">
+    <div class="card-head"><h3>Technology Stack</h3></div>
+    <div class="tech-tags">
+        {% for t in ['Python','Flask','SQLite','PyMuPDF','EasyOCR','OpenCV','scikit-learn','HuggingFace Transformers','pyttsx3','gTTS','Chart.js','HTML5','CSS3','JavaScript'] %}
+        <span class="tag">{{ t }}</span>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="card" style="margin-top:1.5rem">
+    <div class="card-head"><h3>Supported Formats</h3></div>
+    <div class="tech-tags">
+        <span class="tag">PDF (digital &amp; scanned)</span>
+        <span class="tag">JPG / JPEG</span>
+        <span class="tag">PNG</span>
+    </div>
+    <p class="text-muted" style="margin-top:.5rem">Maximum file size: 50 MB</p>
+</div>
+{% endblock %}

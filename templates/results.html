@@ -1,0 +1,217 @@
+{% extends 'base.html' %}
+{% block title %}Results — DocuMind AI{% endblock %}
+{% block content %}
+<div class="page-header">
+    <h2 class="page-heading">{{ document.filename }}</h2>
+    <div class="header-actions">
+        <a href="/history" class="btn btn-sm">← History</a>
+        <a href="/api/documents/{{ document.id }}/export/csv" class="btn btn-sm">CSV</a>
+        <a href="/api/documents/{{ document.id }}/export/excel" class="btn btn-sm">Excel</a>
+        <a href="/api/documents/{{ document.id }}/summary/txt" class="btn btn-sm">Summary TXT</a>
+        <a href="/api/documents/{{ document.id }}/summary/pdf" class="btn btn-sm">Summary PDF</a>
+    </div>
+</div>
+
+<!-- Overview -->
+<div class="card">
+    <div class="card-head"><h3>Document Overview</h3></div>
+    <div class="meta-grid">
+        <div><span class="meta-label">Type</span><span>{{ document.file_type|upper }}</span></div>
+        <div><span class="meta-label">Pages</span><span>{{ document.num_pages }}</span></div>
+        <div><span class="meta-label">Uploaded</span><span>{{ document.upload_date[:16] if document.upload_date else '' }}</span></div>
+        <div><span class="meta-label">Processing</span><span>{{ "%.2f"|format(document.processing_time or 0) }}s</span></div>
+        <div><span class="meta-label">Category</span><span class="badge cat-{{ document.category|lower|replace(' ','-') }}">{{ document.category }}</span></div>
+        <div><span class="meta-label">Confidence</span>
+            <div class="confidence-bar"><div class="confidence-fill" style="width:{{ (document.confidence or 0)*100 }}%"></div><span>{{ "%.0f"|format((document.confidence or 0)*100) }}%</span></div>
+        </div>
+    </div>
+</div>
+
+<!-- Extracted Text -->
+<div class="card">
+    <div class="card-head"><h3>Extracted Text</h3><button class="btn btn-xs" onclick="copyText('extractedText')">Copy</button></div>
+    {% if pages|length > 1 %}
+    <div class="tabs" id="pageTabs">
+        {% for p in pages %}<button class="tab-btn {% if loop.first %}active{% endif %}" data-page="{{ loop.index0 }}">Page {{ p.page_num }} <small class="text-muted">({{ p.method }})</small></button>{% endfor %}
+    </div>
+    {% endif %}
+    {% for p in pages %}
+    <div class="page-text {% if not loop.first %}hidden{% endif %}" data-page="{{ loop.index0 }}">
+        <textarea class="text-area" rows="10" id="extractedText{{ loop.index0 }}">{{ p.text }}</textarea>
+    </div>
+    {% endfor %}
+    <textarea class="hidden" id="extractedText">{{ document.extracted_text }}</textarea>
+</div>
+
+<!-- Extracted Information -->
+<div class="card">
+    <div class="card-head"><h3>Extracted Information</h3></div>
+
+    {% set gen = entities.get('general', {}) %}
+    <h4 class="section-title">General Entities</h4>
+    <table class="data-table">
+        <thead><tr><th>Entity Type</th><th>Values</th><th>Confidence</th></tr></thead>
+        <tbody>
+        {% set entity_types = [('persons','Persons'),('organizations','Organizations'),('dates','Dates'),('locations','Locations'),('monetary_values','Monetary Values'),('emails','Emails'),('phone_numbers','Phone Numbers')] %}
+        {% for key, label in entity_types %}
+        {% set items = gen.get(key, []) %}
+        <tr>
+            <td>{{ label }}</td>
+            <td>{% if items %}{% for it in items %}{{ it.value }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}<span class="text-muted">None found</span>{% endif %}</td>
+            <td>{% if items %}<span class="badge badge-{{ items[0].confidence }}">{{ items[0].confidence }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+
+    {% set ds = entities.get('document_specific', {}) %}
+    {% if ds %}
+    <h4 class="section-title">Document-Specific Fields</h4>
+    <table class="data-table" id="fieldsTable">
+        <thead><tr><th>Field</th><th>Value</th><th>Confidence</th></tr></thead>
+        <tbody>
+        {% for key, info in ds.items() %}
+        <tr>
+            <td>{{ key|replace('_',' ')|title }}</td>
+            <td><input class="field-input" data-field="{{ key }}" value="{{ info.value if info.value != 'Not found' else '' }}" placeholder="Not found"></td>
+            <td><span class="badge badge-{{ info.confidence }}">{{ info.confidence }}</span></td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <button class="btn btn-primary btn-sm" id="saveFieldsBtn" onclick="saveFields({{ document.id }})">Save Changes</button>
+
+    {% set val = entities.get('validation', {}).get('total_check', {}) %}
+    {% if val.status and val.status != 'not_applicable' %}
+    <div class="alert alert-{{ 'success' if val.status == 'valid' else 'warning' }}">
+        <strong>Total Validation:</strong> {{ val.message }}
+    </div>
+    {% endif %}
+
+    {% set warnings = entities.get('warnings', []) %}
+    {% if warnings %}
+    <div class="alert alert-warning">
+        <strong>Warnings:</strong>
+        <ul>{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% endif %}
+</div>
+
+<!-- Summary -->
+<div class="card">
+    <div class="card-head">
+        <h3>Document Summary</h3>
+        <div class="btn-group">
+            <button class="btn btn-sm btn-primary" onclick="reSummarize({{ document.id }},'short')">Short</button>
+            <button class="btn btn-sm" onclick="reSummarize({{ document.id }},'detailed')">Detailed</button>
+        </div>
+    </div>
+    <div id="summaryContent">
+        <p id="summaryText">{{ document.summary or 'No summary generated.' }}</p>
+    </div>
+    <div class="btn-row">
+        <button class="btn btn-sm" onclick="copyText('summaryTextHidden')">Copy Summary</button>
+        <button class="btn btn-sm btn-primary" id="ttsBtn" onclick="generateTTS({{ document.id }})">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 010 14.14"/><path d="M15.54 8.46a5 5 0 010 7.07"/></svg>
+            Listen to Summary
+        </button>
+    </div>
+    <textarea class="hidden" id="summaryTextHidden">{{ document.summary or '' }}</textarea>
+
+    {% if document.key_points %}
+    <h4 class="section-title">Key Points</h4>
+    <ul class="key-points" id="keyPointsList">
+        {% for kp in document.key_points %}<li>{{ kp }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+
+    {% if document.keywords %}
+    <h4 class="section-title">Keywords</h4>
+    <div class="tags" id="keywordsTags">
+        {% for kw in document.keywords %}<span class="tag">{{ kw }}</span>{% endfor %}
+    </div>
+    {% endif %}
+</div>
+
+<!-- Audio Player -->
+<div class="card" id="audioCard" style="display:none">
+    <div class="card-head"><h3>Audio Player</h3></div>
+    <div class="audio-player">
+        <audio id="audioPlayer" controls style="width:100%"></audio>
+        <div class="btn-row" style="margin-top:.75rem">
+            <button class="btn btn-sm" onclick="document.getElementById('audioPlayer').currentTime=0;document.getElementById('audioPlayer').play()">Replay</button>
+            <a id="audioDownload" class="btn btn-sm" download>Download Audio</a>
+        </div>
+    </div>
+    <p id="ttsStatus" class="text-muted"></p>
+</div>
+
+{% block scripts %}
+<script>
+// Page tabs
+document.querySelectorAll('.tab-btn').forEach(function(btn){
+    btn.addEventListener('click',function(){
+        document.querySelectorAll('.tab-btn').forEach(function(b){b.classList.remove('active')});
+        btn.classList.add('active');
+        var pg=btn.dataset.page;
+        document.querySelectorAll('.page-text').forEach(function(el){el.classList.add('hidden')});
+        document.querySelector('.page-text[data-page="'+pg+'"]').classList.remove('hidden');
+    });
+});
+
+function copyText(id){
+    var el=document.getElementById(id);
+    if(!el) return;
+    var text=el.value||el.textContent;
+    navigator.clipboard.writeText(text).then(function(){showToast('Copied to clipboard','success')});
+}
+
+function saveFields(docId){
+    var inputs=document.querySelectorAll('.field-input');
+    var data={};
+    inputs.forEach(function(inp){data[inp.dataset.field]=inp.value});
+    fetch('/api/update-fields/'+docId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
+    .then(function(r){return r.json()}).then(function(d){showToast(d.success?'Fields saved':'Save failed',d.success?'success':'error')});
+}
+
+function reSummarize(docId,mode){
+    document.getElementById('summaryText').textContent='Generating summary…';
+    fetch('/api/summarize/'+docId,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:mode})})
+    .then(function(r){return r.json()}).then(function(d){
+        if(d.success){
+            document.getElementById('summaryText').textContent=d.summary;
+            document.getElementById('summaryTextHidden').value=d.summary;
+            var kpList=document.getElementById('keyPointsList');
+            if(kpList&&d.key_points){kpList.innerHTML='';d.key_points.forEach(function(p){var li=document.createElement('li');li.textContent=p;kpList.appendChild(li)})}
+            var kwDiv=document.getElementById('keywordsTags');
+            if(kwDiv&&d.keywords){kwDiv.innerHTML='';d.keywords.forEach(function(k){var s=document.createElement('span');s.className='tag';s.textContent=k;kwDiv.appendChild(s)})}
+            showToast('Summary updated ('+d.method+')','success');
+        } else { showToast(d.error||'Failed','error'); }
+    }).catch(function(){showToast('Request failed','error')});
+}
+
+function generateTTS(docId){
+    var text=document.getElementById('summaryTextHidden').value;
+    if(!text){showToast('No summary text','error');return;}
+    document.getElementById('ttsBtn').disabled=true;
+    document.getElementById('ttsBtn').textContent='Generating audio…';
+    document.getElementById('audioCard').style.display='block';
+    document.getElementById('ttsStatus').textContent='Generating audio, please wait…';
+    fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:text,lang:'en',doc_id:docId})})
+    .then(function(r){return r.json()}).then(function(d){
+        document.getElementById('ttsBtn').disabled=false;
+        document.getElementById('ttsBtn').innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 010 14.14"/></svg> Listen to Summary';
+        if(d.success){
+            var player=document.getElementById('audioPlayer');
+            player.src=d.audio_url;
+            player.play();
+            document.getElementById('audioDownload').href=d.audio_url;
+            document.getElementById('ttsStatus').textContent='Audio ready ('+d.format+')';
+            showToast('Audio generated','success');
+        } else {document.getElementById('ttsStatus').textContent='Error: '+(d.error||'Failed');showToast(d.error||'TTS failed','error');}
+    }).catch(function(){showToast('TTS request failed','error');document.getElementById('ttsBtn').disabled=false});
+}
+</script>
+{% endblock %}
+{% endblock %}
