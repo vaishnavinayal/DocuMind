@@ -11,6 +11,9 @@ from datetime import datetime, timezone
 from flask import (Flask, render_template, request, jsonify,
                    send_file, redirect, url_for, abort)
 from werkzeug.utils import secure_filename
+from dotenv import load_dotenv
+
+load_dotenv()
 
 from config import Config, ensure_directories
 

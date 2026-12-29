@@ -6,7 +6,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 class Config:
     """Configuration class for the DocuMind AI Flask application."""
 
-    SECRET_KEY = '[REDACTED]'
+    SECRET_KEY = os.environ.get('SECRET_KEY')
     BASE_DIR = BASE_DIR
     UPLOAD_FOLDER = os.path.join(BASE_DIR, 'static', 'uploads')
     AUDIO_FOLDER = os.path.join(BASE_DIR, 'static', 'audio')
