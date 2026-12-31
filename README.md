@@ -2,8 +2,6 @@
 
 ### An AI-Powered Intelligent Document Processing, Information Extraction, Summarisation and Text-to-Speech System
 
-**Final-Year B.Tech CSE Project**
-
 ---
 
 ## Project Overview
